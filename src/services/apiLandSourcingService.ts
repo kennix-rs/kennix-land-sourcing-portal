@@ -8,6 +8,7 @@
  */
 import { users } from '../data'
 import type { Agent, AppState, Assignment, DealType, LandOption, Outreach, Role, User } from '../types'
+import type { Place } from '../lib/pincodes'
 import type { LandSourcingService, NewAgent, NewLandOption, NewOutreach } from './landSourcingService'
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8000/api/v1'
@@ -33,6 +34,7 @@ interface ApiOutreach { id: string; agentId: string; contactedAt: string; outcom
 interface ApiLandOption {
   id: string; agentId: string; title: string; location: string; city: string; pincode: string; state: string
   area: string; askingPrice: string; ownership: string; status: EnumValue; notes: string; addedAt: string
+  facing?: EnumValue | null; areaSize?: number | null; areaUnit?: EnumValue | null; askingAmount?: number | null; priceBreakup?: string | null
 }
 export interface ApiRequest {
   id: string; journeyId: string; customerName: string; maskedMobile: string
@@ -80,7 +82,15 @@ export function toAssignment(item: ApiRequest): Assignment {
     priority: item.priority.label as Assignment['priority'], status: item.status.label as Assignment['status'],
     selectedAgentIds: item.selectedAgentIds,
     outreach: item.outreach.map((entry): Outreach => ({ ...entry, outcome: entry.outcome.label as Outreach['outcome'] })),
-    landOptions: item.landOptions.map((option): LandOption => ({ ...option, status: option.status.label as LandOption['status'] })),
+    landOptions: item.landOptions.map((option): LandOption => ({
+      ...option,
+      status: option.status.label as LandOption['status'],
+      facing: option.facing?.label,
+      areaSize: option.areaSize ?? undefined,
+      areaUnit: option.areaUnit?.label,
+      askingAmount: option.askingAmount ?? undefined,
+      priceBreakup: option.priceBreakup ?? undefined,
+    })),
     notes: item.notes,
     ...(item.completedAt ? { completedAt: item.completedAt } : {}),
   }
@@ -157,6 +167,9 @@ async function listAll<T>(path: string): Promise<T[]> {
 // --- Service --------------------------------------------------------------------------------
 
 export class ApiLandSourcingService implements LandSourcingService {
+  lookupPincode(pincode: string) { return /^\d{6}$/.test(pincode) ? request<Place[]>('GET', `/masterdata/pincodes/${pincode}/`) : Promise.resolve([]) }
+  searchPlaces(query: string) { return query.trim().length < 3 ? Promise.resolve([]) : request<Place[]>('GET', `/masterdata/places/?q=${encodeURIComponent(query.trim())}`) }
+
   previewUsers() { return SHOW_PREVIEW_LOGINS ? users : [] }
 
   currentUser(): User | null {

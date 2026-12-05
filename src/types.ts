@@ -56,6 +56,12 @@ export interface LandOption {
   state: string
   area: string
   askingPrice: string
+  // What the team entered (CRM corrections, items 4 and 5). Older options have only the text above.
+  facing?: string
+  areaSize?: number
+  areaUnit?: string
+  askingAmount?: number
+  priceBreakup?: string
   ownership: string
   status: 'Under Review' | 'Shortlisted' | 'Rejected' | 'Selected'
   notes: string

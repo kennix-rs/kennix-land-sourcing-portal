@@ -7,11 +7,27 @@
  * and agents, outreach and options are locked once land is identified.
  */
 import { createInitialState, PASSWORD, users } from '../data'
-import type { Agent, AppState, Assignment, AssignmentStatus, LandOption, Outreach, User } from '../types'
+import { formatArea, formatInr, optionTitle, priceBreakup } from '../lib/landOption'
+import { lookupPincodeDirect, searchPlacesDirect, type Place } from '../lib/pincodes'
+import type { Agent, AppState, Assignment, AssignmentStatus, Outreach, User } from '../types'
 import { ApiLandSourcingService } from './apiLandSourcingService'
 
 export type NewOutreach = Pick<Outreach, 'agentId' | 'outcome' | 'notes'>
-export type NewLandOption = Omit<LandOption, 'id' | 'addedAt' | 'status'>
+/** What the team fills in for a land option; the title, readable area and price and the price
+ * breakup are worked out from it. */
+export interface NewLandOption {
+  agentId: string
+  facing: string
+  location: string
+  city: string
+  pincode: string
+  state: string
+  areaSize: number
+  areaUnit: string
+  askingAmount: number
+  ownership: string
+  notes: string
+}
 /** What the team fills in; the ID, creation time and source ("KENNIX") are set by the service. */
 export type NewAgent = Omit<Agent, 'id' | 'createdAt' | 'source'>
 
@@ -31,6 +47,10 @@ export interface LandSourcingService {
   selectOption(assignment: Assignment, optionId: string): Promise<Assignment>
   markLandIdentified(assignment: Assignment): Promise<Assignment>
   sendToSales(assignment: Assignment): Promise<Assignment>
+  /** The localities, district and state of a pincode. */
+  lookupPincode(pincode: string): Promise<Place[]>
+  /** Places matching a location name, with their pincodes. */
+  searchPlaces(query: string): Promise<Place[]>
   addAgent(agent: NewAgent): Promise<Agent>
 }
 
@@ -59,6 +79,9 @@ function withAgent(assignment: Assignment, agentId: string) {
 }
 
 export class LocalLandSourcingService implements LandSourcingService {
+  lookupPincode(pincode: string) { return lookupPincodeDirect(pincode) }
+  searchPlaces(query: string) { return searchPlacesDirect(query) }
+
   private read(): AppState {
     const saved = localStorage.getItem(STATE_KEY)
     if (saved) return JSON.parse(saved) as AppState
@@ -119,11 +142,23 @@ export class LocalLandSourcingService implements LandSourcingService {
 
   async addOption(assignment: Assignment, option: NewLandOption) {
     assertWorking(assignment)
+    if (!(option.areaSize > 0)) throw new Error('Enter the area size')
+    if (!(option.askingAmount > 0)) throw new Error('Enter the asking price')
+    if (!/^\d{6}$/.test(option.pincode)) throw new Error('Enter the 6-digit pincode')
     return this.save({
       ...assignment,
       status: advance(assignment.status, 'Options Found'),
       selectedAgentIds: withAgent(assignment, option.agentId),
-      landOptions: [{ ...option, id: `LAND-${Date.now()}`, addedAt: new Date().toISOString(), status: 'Under Review' }, ...assignment.landOptions],
+      landOptions: [{
+        ...option,
+        title: optionTitle(option.facing, option.areaSize, option.areaUnit),
+        area: `${formatArea(option.areaSize)} ${option.areaUnit}`,
+        askingPrice: formatInr(option.askingAmount),
+        priceBreakup: priceBreakup(option.askingAmount, option.areaSize, option.areaUnit) ?? undefined,
+        id: `LAND-${Date.now()}`,
+        addedAt: new Date().toISOString(),
+        status: 'Under Review',
+      }, ...assignment.landOptions],
     })
   }
 
