@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type React
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronRight, ClipboardList, Database, Eye, EyeOff, Filter, Home, LogOut, MapPin, Menu, Phone, Plus, Search, Send, UserRound, Users, X } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { LoginLayout, PreviewAccounts } from './LoginLayout'
+import { StateCityFields } from './components/StateCityFields'
+import { stateOfCity } from './lib/indiaPlaces'
 import { AREA_UNITS, FACINGS, formatArea, formatInr, parseAmount, priceBreakup } from './lib/landOption'
 import { matchesAgent, matchingAgents, PASSWORD, users as landSourcingTeam } from './data'
 import { DATA_MODE, isLocked, landSourcingService as service, type NewAgent, type NewLandOption } from './services/landSourcingService'
@@ -206,7 +208,7 @@ function AgentOptions({ agents, engagedIds, placeholder }: { agents: Agent[]; en
 function LandOptionDialog({ agents, assignment, busy, onClose, onAdd }: { agents: Agent[]; assignment: Assignment; busy: boolean; onClose: () => void; onAdd: (option: NewLandOption) => void }) {
   const selectedAgents = agents.filter(agent => assignment.selectedAgentIds.includes(agent.id))
   const first = selectedAgents[0]
-  const [form, setForm] = useState({ agentId: first?.id ?? '', facing: '', location: first?.location ?? '', city: first?.city ?? '', pincode: first?.pincode ?? '', state: first?.state ?? '', areaSize: '', areaUnit: 'Sqyds', askingAmount: 0, ownership: 'Individual owner', notes: '' })
+  const [form, setForm] = useState({ agentId: first?.id ?? '', facing: '', location: first?.location ?? '', city: first?.city ?? '', pincode: first?.pincode ?? '', state: first?.state || stateOfCity(first?.city ?? ''), areaSize: '', areaUnit: 'Sqyds', askingAmount: 0, ownership: 'Individual owner', notes: '' })
   const [error, setError] = useState('')
   const areaSize = Number(form.areaSize)
   const breakup = priceBreakup(form.askingAmount, areaSize, form.areaUnit)
@@ -222,15 +224,14 @@ function LandOptionDialog({ agents, assignment, busy, onClose, onAdd }: { agents
   }
   const changeAgent = (agentId: string) => {
     const agent = agents.find(item => item.id === agentId)
-    setForm(value => ({ ...value, agentId, location: agent?.location ?? '', city: agent?.city ?? '', pincode: agent?.pincode ?? '', state: agent?.state ?? '' }))
+    setForm(value => ({ ...value, agentId, location: agent?.location ?? '', city: agent?.city ?? '', pincode: agent?.pincode ?? '', state: agent?.state || stateOfCity(agent?.city ?? '') }))
   }
   return <div className="dialog-overlay"><div className="dialog-content max-w-2xl"><button className="dialog-close" onClick={onClose}><X size={18}/></button><h2 className="text-xl font-bold text-slate-950">Add land option</h2><p className="mt-1 text-sm text-slate-500">Record the property details received from an agent.</p><form onSubmit={submit} noValidate className="mt-6 grid gap-4 sm:grid-cols-2">
     <Field label="Source agent" required><select value={form.agentId} onChange={event => changeAgent(event.target.value)}><AgentOptions agents={agents} engagedIds={assignment.selectedAgentIds} placeholder="Select agent"/></select></Field>
     <Field label="Plot facing" required><select value={form.facing} onChange={event => setForm({ ...form, facing: event.target.value })}><option value="">Select facing</option>{FACINGS.map(facing => <option key={facing} value={facing}>{facing}</option>)}</select></Field>
-    <Field label="Location" required><input value={form.location} onChange={event => setForm({ ...form, location: event.target.value })}/></Field>
-    <Field label="City"><input value={form.city} onChange={event => setForm({ ...form, city: event.target.value })}/></Field>
+    <StateCityFields state={form.state} city={form.city} onChange={place => setForm({ ...form, ...place })}/>
+    <Field label="Location" required><input value={form.location} onChange={event => setForm({ ...form, location: event.target.value })} placeholder="Area or locality"/></Field>
     <Field label="Pincode" required><input inputMode="numeric" maxLength={6} value={form.pincode} onChange={event => setForm({ ...form, pincode: event.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="6 digits"/></Field>
-    <Field label="State"><input value={form.state} onChange={event => setForm({ ...form, state: event.target.value })}/></Field>
     <Field label="Area size" required><div className="flex gap-2"><input inputMode="decimal" value={form.areaSize} onChange={event => setForm({ ...form, areaSize: event.target.value.replace(/[^\d.]/g, '') })} placeholder="250" className="min-w-0 flex-1"/><select aria-label="Area unit" value={form.areaUnit} onChange={event => setForm({ ...form, areaUnit: event.target.value })} className="w-28 shrink-0">{AREA_UNITS.map(unit => <option key={unit}>{unit}</option>)}</select></div></Field>
     <Field label="Asking price" required hint={form.askingAmount ? inWords(form.askingAmount) : undefined}><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">₹</span><input inputMode="numeric" value={form.askingAmount ? form.askingAmount.toLocaleString('en-IN') : ''} onChange={event => setForm({ ...form, askingAmount: parseAmount(event.target.value) })} placeholder="1,20,00,000" className="pl-7"/></div></Field>
     <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3 sm:col-span-2"><p className="text-[11px] font-bold uppercase tracking-wider text-teal-800">Price breakup</p><p className="mt-1 text-sm font-semibold text-slate-900" aria-live="polite">{breakup ? `${breakup}` : 'Enter the area size and asking price to see the price per unit.'}</p>{breakup && <p className="mt-0.5 text-xs text-slate-500">{formatInr(form.askingAmount)} ÷ {formatArea(areaSize)} {form.areaUnit}</p>}</div>
@@ -293,8 +294,7 @@ function AgentDialog({ busy, onClose, onAdd }: { busy: boolean; onClose: () => v
     <Field label="Email id"><input type="email" value={form.email} onChange={set('email')}/></Field>
     <Field label="Address" required><input value={form.address} onChange={set('address')}/></Field>
     <Field label="Location" required><input value={form.location} onChange={set('location')}/></Field>
-    <Field label="City" required><input value={form.city} onChange={set('city')}/></Field>
-    <Field label="State" required><input value={form.state} onChange={set('state')}/></Field>
+    <StateCityFields required state={form.state} city={form.city} onChange={place => setForm(value => ({ ...value, ...place }))}/>
     <Field label="Pincode" required><input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength={6}/></Field>
     <Field label="Primary work area" required><input value={form.primaryWorkArea} onChange={set('primaryWorkArea')}/></Field>
     <Field label="Other areas" hint="Separate with commas"><input value={form.otherAreas} onChange={set('otherAreas')}/></Field>
