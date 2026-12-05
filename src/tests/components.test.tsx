@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
@@ -26,5 +26,17 @@ describe('Land Sourcing portal', () => {
     expect(screen.getByText('Rohan Khanna')).toBeInTheDocument()
     expect(screen.queryByText('Neha Kapoor')).not.toBeInTheDocument()
     expect(screen.queryByText('Jayant Kumar')).not.toBeInTheDocument()
+  })
+
+  it('offers every registered agent even before any agent is engaged', () => {
+    // Rohan Khanna's requirement is New with no engaged agents (CRM corrections, item 3).
+    localStorage.setItem('kennix.land-sourcing.user.v1', 'ls-neha')
+    render(<MemoryRouter initialEntries={['/requirements/KX-LS-2026-000248']}><App/></MemoryRouter>)
+    const outreach = screen.getByRole('combobox', { name: /Agent/ })
+    const registered = within(outreach).getByRole('group', { name: 'Registered agents' })
+    expect(within(registered).getAllByRole('option').length).toBeGreaterThan(5)
+    fireEvent.click(screen.getByRole('button', { name: /Add land option/ }))
+    const source = screen.getByRole('combobox', { name: /Source agent/ })
+    expect(within(source).getAllByRole('option').length).toBeGreaterThan(5)
   })
 })

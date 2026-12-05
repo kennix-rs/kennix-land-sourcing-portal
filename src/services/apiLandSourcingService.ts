@@ -33,6 +33,7 @@ interface ApiOutreach { id: string; agentId: string; contactedAt: string; outcom
 interface ApiLandOption {
   id: string; agentId: string; title: string; location: string; city: string; pincode: string; state: string
   area: string; askingPrice: string; ownership: string; status: EnumValue; notes: string; addedAt: string
+  facing?: EnumValue | null; areaSize?: number | null; areaUnit?: EnumValue | null; askingAmount?: number | null; priceBreakup?: string | null
 }
 export interface ApiRequest {
   id: string; journeyId: string; customerName: string; maskedMobile: string
@@ -80,7 +81,15 @@ export function toAssignment(item: ApiRequest): Assignment {
     priority: item.priority.label as Assignment['priority'], status: item.status.label as Assignment['status'],
     selectedAgentIds: item.selectedAgentIds,
     outreach: item.outreach.map((entry): Outreach => ({ ...entry, outcome: entry.outcome.label as Outreach['outcome'] })),
-    landOptions: item.landOptions.map((option): LandOption => ({ ...option, status: option.status.label as LandOption['status'] })),
+    landOptions: item.landOptions.map((option): LandOption => ({
+      ...option,
+      status: option.status.label as LandOption['status'],
+      facing: option.facing?.label,
+      areaSize: option.areaSize ?? undefined,
+      areaUnit: option.areaUnit?.label,
+      askingAmount: option.askingAmount ?? undefined,
+      priceBreakup: option.priceBreakup ?? undefined,
+    })),
     notes: item.notes,
     ...(item.completedAt ? { completedAt: item.completedAt } : {}),
   }

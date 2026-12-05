@@ -138,9 +138,23 @@ describe('local mode follows the backend rules', () => {
     const local = new LocalLandSourcingService()
     const identified = (await local.load()).assignments.find(item => item.status === 'Land Identified')!
     await expect(local.toggleAgent(identified, 'AG-0001')).rejects.toThrow('Land is already identified for this requirement')
-    await expect(local.addOption(identified, { ...identified.landOptions[0] })).rejects.toThrow('Land is already identified')
+    const option = { agentId: 'AG-0001', facing: 'East', location: 'Kharar', city: 'Kharar', pincode: '140301', state: 'Punjab', areaSize: 250, areaUnit: 'Sqyds', askingAmount: 12000000, ownership: '', notes: 'Checked the title.' }
+    await expect(local.addOption(identified, option)).rejects.toThrow('Land is already identified')
     const fresh = (await local.load()).assignments.find(item => item.status === 'New')!
     await expect(local.markLandIdentified(fresh)).rejects.toThrow('Select one land option before marking the land as identified')
     await expect(local.sendToSales(fresh)).rejects.toThrow('Mark the land as identified before sending it to Sales')
+  })
+
+  it('works out the title, area, price and price breakup of a land option', async () => {
+    // CRM corrections, items 4 and 5: ₹1,20,00,000 for 250 Sqyds is ₹48,000 per Sqyd.
+    const local = new LocalLandSourcingService()
+    const fresh = (await local.load()).assignments.find(item => item.status === 'New')!
+    const option = { agentId: 'AG-0001', facing: 'East', location: 'Kharar', city: 'Kharar', pincode: '140301', state: 'Punjab', areaSize: 250, areaUnit: 'Sqyds', askingAmount: 12000000, ownership: '', notes: 'Checked the title.' }
+    const added = (await local.addOption(fresh, option)).landOptions[0]
+    expect(added).toMatchObject({ title: 'East facing · 250 Sqyds', area: '250 Sqyds', askingPrice: '₹1,20,00,000', priceBreakup: '₹48,000 / Sqyds', facing: 'East' })
+    const corner = (await local.addOption(fresh, { ...option, facing: 'NE Corner', areaSize: 2400, areaUnit: 'Sqft' })).landOptions[0]
+    expect(corner).toMatchObject({ title: 'NE Corner · 2,400 Sqft', priceBreakup: '₹5,000 / Sqft' })
+    await expect(local.addOption(fresh, { ...option, pincode: '' })).rejects.toThrow('Enter the 6-digit pincode')
+    await expect(local.addOption(fresh, { ...option, areaSize: 0 })).rejects.toThrow('Enter the area size')
   })
 })
