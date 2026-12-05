@@ -8,6 +8,7 @@
  */
 import { createInitialState, PASSWORD, users } from '../data'
 import { formatArea, formatInr, optionTitle, priceBreakup } from '../lib/landOption'
+import { lookupPincodeDirect, searchPlacesDirect, type Place } from '../lib/pincodes'
 import type { Agent, AppState, Assignment, AssignmentStatus, Outreach, User } from '../types'
 import { ApiLandSourcingService } from './apiLandSourcingService'
 
@@ -46,6 +47,10 @@ export interface LandSourcingService {
   selectOption(assignment: Assignment, optionId: string): Promise<Assignment>
   markLandIdentified(assignment: Assignment): Promise<Assignment>
   sendToSales(assignment: Assignment): Promise<Assignment>
+  /** The localities, district and state of a pincode. */
+  lookupPincode(pincode: string): Promise<Place[]>
+  /** Places matching a location name, with their pincodes. */
+  searchPlaces(query: string): Promise<Place[]>
   addAgent(agent: NewAgent): Promise<Agent>
 }
 
@@ -74,6 +79,9 @@ function withAgent(assignment: Assignment, agentId: string) {
 }
 
 export class LocalLandSourcingService implements LandSourcingService {
+  lookupPincode(pincode: string) { return lookupPincodeDirect(pincode) }
+  searchPlaces(query: string) { return searchPlacesDirect(query) }
+
   private read(): AppState {
     const saved = localStorage.getItem(STATE_KEY)
     if (saved) return JSON.parse(saved) as AppState

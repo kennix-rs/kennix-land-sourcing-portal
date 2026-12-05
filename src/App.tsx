@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type React
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronRight, ClipboardList, Database, Eye, EyeOff, Filter, Home, LogOut, MapPin, Menu, Phone, Plus, Search, Send, UserRound, Users, X } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { LoginLayout, PreviewAccounts } from './LoginLayout'
+import { LocationPincodeFields } from './components/LocationPincodeFields'
 import { StateCityFields } from './components/StateCityFields'
 import { stateOfCity } from './lib/indiaPlaces'
 import { AREA_UNITS, FACINGS, formatArea, formatInr, parseAmount, priceBreakup } from './lib/landOption'
@@ -34,6 +35,10 @@ function statusTone(status: AssignmentStatus) {
 }
 
 const assignmentStatuses: AssignmentStatus[] = ['New', 'Agent Search', 'Options Found', 'Land Identified', 'Sent to Sales']
+
+// Stable references for the pincode ↔ place look-ups (item 7).
+const lookupPincode = (pincode: string) => service.lookupPincode(pincode)
+const searchPlaces = (query: string) => service.searchPlaces(query)
 
 function Button({ children, variant = 'primary', className = '', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold' }) {
   return <button className={`btn btn-${variant} ${className}`} {...props}>{children}</button>
@@ -229,11 +234,10 @@ function LandOptionDialog({ agents, assignment, busy, onClose, onAdd }: { agents
   return <div className="dialog-overlay"><div className="dialog-content max-w-2xl"><button className="dialog-close" onClick={onClose}><X size={18}/></button><h2 className="text-xl font-bold text-slate-950">Add land option</h2><p className="mt-1 text-sm text-slate-500">Record the property details received from an agent.</p><form onSubmit={submit} noValidate className="mt-6 grid gap-4 sm:grid-cols-2">
     <Field label="Source agent" required><select value={form.agentId} onChange={event => changeAgent(event.target.value)}><AgentOptions agents={agents} engagedIds={assignment.selectedAgentIds} placeholder="Select agent"/></select></Field>
     <Field label="Plot facing" required><select value={form.facing} onChange={event => setForm({ ...form, facing: event.target.value })}><option value="">Select facing</option>{FACINGS.map(facing => <option key={facing} value={facing}>{facing}</option>)}</select></Field>
-    <StateCityFields state={form.state} city={form.city} onChange={place => setForm({ ...form, ...place })}/>
-    <Field label="Location" required><input value={form.location} onChange={event => setForm({ ...form, location: event.target.value })} placeholder="Area or locality"/></Field>
-    <Field label="Pincode" required><input inputMode="numeric" maxLength={6} value={form.pincode} onChange={event => setForm({ ...form, pincode: event.target.value.replace(/\D/g, '').slice(0, 6) })} placeholder="6 digits"/></Field>
-    <Field label="Area size" required><div className="flex gap-2"><input inputMode="decimal" value={form.areaSize} onChange={event => setForm({ ...form, areaSize: event.target.value.replace(/[^\d.]/g, '') })} placeholder="250" className="min-w-0 flex-1"/><select aria-label="Area unit" value={form.areaUnit} onChange={event => setForm({ ...form, areaUnit: event.target.value })} className="w-28 shrink-0">{AREA_UNITS.map(unit => <option key={unit}>{unit}</option>)}</select></div></Field>
-    <Field label="Asking price" required hint={form.askingAmount ? inWords(form.askingAmount) : undefined}><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">₹</span><input inputMode="numeric" value={form.askingAmount ? form.askingAmount.toLocaleString('en-IN') : ''} onChange={event => setForm({ ...form, askingAmount: parseAmount(event.target.value) })} placeholder="1,20,00,000" className="pl-7"/></div></Field>
+    <StateCityFields state={form.state} city={form.city} onChange={place => setForm(value => ({ ...value, ...place }))}/>
+    <LocationPincodeFields value={{ location: form.location, pincode: form.pincode, state: form.state, city: form.city }} onChange={patch => setForm(value => ({ ...value, ...patch }))} lookupPincode={lookupPincode} searchPlaces={searchPlaces}/>
+    <Field label="Area size" required><div className="flex gap-2"><input inputMode="decimal" value={form.areaSize} onChange={event => setForm({ ...form, areaSize: event.target.value.replace(/[^\d.]/g, '') })} placeholder="250" className="min-w-0 flex-1"/><select aria-label="Area unit" value={form.areaUnit} onChange={event => setForm({ ...form, areaUnit: event.target.value })} className="w-28! shrink-0">{AREA_UNITS.map(unit => <option key={unit}>{unit}</option>)}</select></div></Field>
+    <Field label="Asking price" required hint={form.askingAmount ? inWords(form.askingAmount) : undefined}><div className="relative"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">₹</span><input inputMode="numeric" value={form.askingAmount ? form.askingAmount.toLocaleString('en-IN') : ''} onChange={event => setForm({ ...form, askingAmount: parseAmount(event.target.value) })} placeholder="1,20,00,000" className="pl-7!"/></div></Field>
     <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3 sm:col-span-2"><p className="text-[11px] font-bold uppercase tracking-wider text-teal-800">Price breakup</p><p className="mt-1 text-sm font-semibold text-slate-900" aria-live="polite">{breakup ? `${breakup}` : 'Enter the area size and asking price to see the price per unit.'}</p>{breakup && <p className="mt-0.5 text-xs text-slate-500">{formatInr(form.askingAmount)} ÷ {formatArea(areaSize)} {form.areaUnit}</p>}</div>
     <Field label="Ownership"><input value={form.ownership} onChange={event => setForm({ ...form, ownership: event.target.value })}/></Field>
     <Field label="Verification notes" required><textarea value={form.notes} onChange={event => setForm({ ...form, notes: event.target.value })}/></Field>
@@ -293,9 +297,8 @@ function AgentDialog({ busy, onClose, onAdd }: { busy: boolean; onClose: () => v
     <Field label="Alternate / WhatsApp no"><input value={form.alternateMobile} onChange={set('alternateMobile')}/></Field>
     <Field label="Email id"><input type="email" value={form.email} onChange={set('email')}/></Field>
     <Field label="Address" required><input value={form.address} onChange={set('address')}/></Field>
-    <Field label="Location" required><input value={form.location} onChange={set('location')}/></Field>
     <StateCityFields required state={form.state} city={form.city} onChange={place => setForm(value => ({ ...value, ...place }))}/>
-    <Field label="Pincode" required><input value={form.pincode} onChange={set('pincode')} inputMode="numeric" maxLength={6}/></Field>
+    <LocationPincodeFields value={{ location: form.location, pincode: form.pincode, state: form.state, city: form.city }} onChange={patch => setForm(value => ({ ...value, ...patch }))} lookupPincode={lookupPincode} searchPlaces={searchPlaces}/>
     <Field label="Primary work area" required><input value={form.primaryWorkArea} onChange={set('primaryWorkArea')}/></Field>
     <Field label="Other areas" hint="Separate with commas"><input value={form.otherAreas} onChange={set('otherAreas')}/></Field>
     <div className="sm:col-span-2"><p className="mb-2 text-xs font-semibold text-slate-700">Land type</p><div className="grid gap-2 sm:grid-cols-2">{DEAL_TYPES.map(deal => <label key={deal} className="checkbox-row"><input type="checkbox" checked={form.dealsIn.includes(deal)} onChange={() => toggleDeal(deal)}/><span className="text-xs font-semibold">{deal}</span></label>)}</div></div>

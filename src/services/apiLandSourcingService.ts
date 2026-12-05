@@ -8,6 +8,7 @@
  */
 import { users } from '../data'
 import type { Agent, AppState, Assignment, DealType, LandOption, Outreach, Role, User } from '../types'
+import type { Place } from '../lib/pincodes'
 import type { LandSourcingService, NewAgent, NewLandOption, NewOutreach } from './landSourcingService'
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8000/api/v1'
@@ -166,6 +167,9 @@ async function listAll<T>(path: string): Promise<T[]> {
 // --- Service --------------------------------------------------------------------------------
 
 export class ApiLandSourcingService implements LandSourcingService {
+  lookupPincode(pincode: string) { return /^\d{6}$/.test(pincode) ? request<Place[]>('GET', `/masterdata/pincodes/${pincode}/`) : Promise.resolve([]) }
+  searchPlaces(query: string) { return query.trim().length < 3 ? Promise.resolve([]) : request<Place[]>('GET', `/masterdata/places/?q=${encodeURIComponent(query.trim())}`) }
+
   previewUsers() { return SHOW_PREVIEW_LOGINS ? users : [] }
 
   currentUser(): User | null {
