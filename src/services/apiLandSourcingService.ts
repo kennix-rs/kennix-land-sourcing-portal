@@ -6,7 +6,6 @@
  * The API returns enums as `{code, label}`; the labels are the strings these screens already use
  * and the API accepts labels on writes, so mapping is mostly `.label`.
  */
-import { users } from '../data'
 import type { Agent, AppState, Assignment, DealType, LandOption, Outreach, Role, User } from '../types'
 import type { Place } from '../lib/pincodes'
 import type { LandSourcingService, NewAgent, NewLandOption, NewOutreach } from './landSourcingService'
@@ -14,7 +13,6 @@ import type { LandSourcingService, NewAgent, NewLandOption, NewOutreach } from '
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8000/api/v1'
 const TOKEN_KEY = 'kennix.land-sourcing.tokens.v1'
 const SESSION_KEY = 'kennix.land-sourcing.session.v1'
-const SHOW_PREVIEW_LOGINS = import.meta.env.VITE_PREVIEW_LOGINS !== 'false'
 
 interface Tokens { access: string; refresh: string }
 interface EnumValue { code: string; label: string }
@@ -170,7 +168,6 @@ export class ApiLandSourcingService implements LandSourcingService {
   lookupPincode(pincode: string) { return /^\d{6}$/.test(pincode) ? request<Place[]>('GET', `/masterdata/pincodes/${pincode}/`) : Promise.resolve([]) }
   searchPlaces(query: string) { return query.trim().length < 3 ? Promise.resolve([]) : request<Place[]>('GET', `/masterdata/places/?q=${encodeURIComponent(query.trim())}`) }
 
-  previewUsers() { return SHOW_PREVIEW_LOGINS ? users : [] }
 
   currentUser(): User | null {
     if (!readTokens()) return null
