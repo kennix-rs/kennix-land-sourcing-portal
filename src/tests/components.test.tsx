@@ -8,12 +8,13 @@ beforeEach(() => {
 })
 
 describe('Land Sourcing portal', () => {
-  it('shows the role-based preview login', () => {
+  it('shows an empty sign-in form with no preview accounts', () => {
     render(<MemoryRouter><App/></MemoryRouter>)
     expect(screen.getByText('Welcome back')).toBeInTheDocument()
     expect(screen.getByText('Sign in to your Kennix land sourcing workspace.')).toBeInTheDocument()
-    expect(screen.getByText('Neha Sharma')).toBeInTheDocument()
-    expect(screen.getByText('Vikram Bedi')).toBeInTheDocument()
+    for (const name of ['Neha Sharma', 'Vikram Bedi', 'Meera Kapoor']) expect(screen.queryByText(name)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Preview accounts|Preview@123/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Work email/)).toHaveValue('')
   })
 
   it('filters assignments from a dashboard status link', () => {

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from 'react'
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronRight, ClipboardList, Database, Eye, EyeOff, Filter, Home, LogOut, MapPin, Menu, Phone, Plus, Search, Send, UserRound, Users, X } from 'lucide-react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { LoginLayout, PreviewAccounts } from './LoginLayout'
+import { LoginLayout } from './LoginLayout'
 import { LocationPincodeFields } from './components/LocationPincodeFields'
 import { StateCityFields } from './components/StateCityFields'
 import { stateOfCity } from './lib/indiaPlaces'
 import { AREA_UNITS, FACINGS, formatArea, formatInr, parseAmount, priceBreakup } from './lib/landOption'
-import { matchesAgent, matchingAgents, PASSWORD, users as landSourcingTeam } from './data'
-import { DATA_MODE, isLocked, landSourcingService as service, type NewAgent, type NewLandOption } from './services/landSourcingService'
+import { matchesAgent, matchingAgents, users as landSourcingTeam } from './data'
+import { isLocked, landSourcingService as service, type NewAgent, type NewLandOption } from './services/landSourcingService'
 import { DEAL_TYPES, type Agent, type AppState, type Assignment, type AssignmentStatus, type DealType, type Outreach, type User } from './types'
 
 type Notify = (message: string, tone?: 'success' | 'error') => void
@@ -65,9 +65,8 @@ function Stat({ label, value, detail, icon, tone }: { label: string; value: numb
 }
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
-  const users = service.previewUsers()
-  const [email, setEmail] = useState(users[0]?.email ?? '')
-  const [password, setPassword] = useState(users.length ? PASSWORD : '')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -78,7 +77,7 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
     try {
       const user = await service.login(email, password)
       if (!user) {
-        setError(DATA_MODE === 'api' ? 'Email or password is incorrect, or this account is not in the Land Sourcing team.' : 'Use a preview account and the shared preview password.')
+        setError('Email or password is incorrect, or this account is not in the Land Sourcing team.')
         return
       }
       onLogin(user)
@@ -88,11 +87,6 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
       setBusy(false)
     }
   }
-  const choose = (user: User) => {
-    setEmail(user.email)
-    setPassword(PASSWORD)
-    setError('')
-  }
   return <LoginLayout portal="Land Sourcing" title="Welcome back" subtitle="Sign in to your Kennix land sourcing workspace.">
     <form onSubmit={submit} className="space-y-4">
       <Field label="Work email" required><input autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} type="email"/></Field>
@@ -100,14 +94,13 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
       {error && <div role="alert" className="login-error">{error}</div>}
       <Button type="submit" className="login-submit" disabled={busy}>{busy ? 'Signing in…' : <>Sign in <ArrowRight size={16}/></>}</Button>
     </form>
-    <PreviewAccounts accounts={users.map(user => ({ key: user.id, name: user.name, detail: user.title, choose: () => choose(user) }))} hint={<>Common password: <strong>{PASSWORD}</strong></>}/>
   </LoginLayout>
 }
 
 function Shell({ user, state, setState, onLogout, notify }: { user: User; state: AppState; setState: SetAppState; onLogout: () => void; notify: Notify }) {
   const [mobile, setMobile] = useState(false)
   const nav = <><NavLink to="/" end><Home size={17}/>Dashboard</NavLink><NavLink to="/requirements"><ClipboardList size={17}/>Land requirements</NavLink><NavLink to="/agents"><Database size={17}/>Agent pool</NavLink><p className="nav-label">Account</p><NavLink to="/profile"><UserRound size={17}/>Profile & settings</NavLink></>
-  return <div className="app-shell"><aside className="sidebar"><div className="brand"><span className="brand-mark"><img src="/kennix-mark.png" alt=""/></span><div><strong>KENNIX</strong><span>Land Sourcing</span></div></div><nav className="side-nav">{nav}</nav><div className="sidebar-help"><MapPin size={17}/><div><strong>Sourcing workflow</strong><span>Telesales → Land Sourcing → Sales</span></div></div></aside>{mobile && <aside className="mobile-nav"><button className="mobile-nav-close" onClick={() => setMobile(false)}><X/></button><div className="brand"><span className="brand-mark"><img src="/kennix-mark.png" alt=""/></span><div><strong>KENNIX</strong><span>Land Sourcing</span></div></div><nav className="side-nav" onClick={() => setMobile(false)}>{nav}</nav></aside>}<main className="app-main"><header className="topbar"><button className="btn btn-ghost btn-icon lg:hidden" onClick={() => setMobile(true)}><Menu size={19}/></button><div className="global-search"><Search size={16}/><input placeholder="Search requirement, customer, agent, location…"/><kbd>⌘ K</kbd></div><div className="top-actions"><div className="user-trigger"><span className="avatar avatar-sm">{user.initials}</span><span className="user-meta"><strong>{user.name}</strong><small>{user.title}</small></span></div><button className="btn btn-ghost btn-icon" title="Sign out" onClick={onLogout}><LogOut size={17}/></button></div></header><div className="content"><Routes><Route index element={<Dashboard user={user} state={state}/>}/><Route path="requirements" element={<Requirements user={user} state={state}/>}/><Route path="requirements/:id" element={<RequirementDetail user={user} state={state} setState={setState} notify={notify}/>}/><Route path="agents" element={<AgentPool user={user} state={state} setState={setState} notify={notify}/>}/><Route path="profile" element={<Profile user={user}/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></div></main></div>
+  return <div className="app-shell"><aside className="sidebar"><div className="brand brand-logo"><img src="/kennix-wordmark.png" alt="KENNIX" className="brand-wordmark"/><span>Land Sourcing</span></div><nav className="side-nav">{nav}</nav><div className="sidebar-help"><MapPin size={17}/><div><strong>Sourcing workflow</strong><span>Telesales → Land Sourcing → Sales</span></div></div></aside>{mobile && <aside className="mobile-nav"><button className="mobile-nav-close" onClick={() => setMobile(false)}><X/></button><div className="brand brand-logo"><img src="/kennix-wordmark.png" alt="KENNIX" className="brand-wordmark"/><span>Land Sourcing</span></div><nav className="side-nav" onClick={() => setMobile(false)}>{nav}</nav></aside>}<main className="app-main"><header className="topbar"><button className="btn btn-ghost btn-icon lg:hidden" onClick={() => setMobile(true)}><Menu size={19}/></button><div className="global-search"><Search size={16}/><input placeholder="Search requirement, customer, agent, location…"/><kbd>⌘ K</kbd></div><div className="top-actions"><div className="user-trigger"><span className="avatar avatar-sm">{user.initials}</span><span className="user-meta"><strong>{user.name}</strong><small>{user.title}</small></span></div><button className="btn btn-ghost btn-icon" title="Sign out" onClick={onLogout}><LogOut size={17}/></button></div></header><div className="content"><Routes><Route index element={<Dashboard user={user} state={state}/>}/><Route path="requirements" element={<Requirements user={user} state={state}/>}/><Route path="requirements/:id" element={<RequirementDetail user={user} state={state} setState={setState} notify={notify}/>}/><Route path="agents" element={<AgentPool user={user} state={state} setState={setState} notify={notify}/>}/><Route path="profile" element={<Profile user={user}/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></div></main></div>
 }
 
 function visibleAssignments(user: User, assignments: Assignment[]) {

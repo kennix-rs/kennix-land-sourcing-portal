@@ -33,7 +33,6 @@ export type NewAgent = Omit<Agent, 'id' | 'createdAt' | 'source'>
 
 export interface LandSourcingService {
   /** Accounts offered on the sign-in page. */
-  previewUsers(): User[]
   /** The signed-in user saved from an earlier visit, if any. */
   currentUser(): User | null
   /** Saved data that can be shown straight away (local mode only). */
@@ -100,7 +99,6 @@ export class LocalLandSourcingService implements LandSourcingService {
     return next
   }
 
-  previewUsers() { return users }
 
   currentUser() {
     const id = localStorage.getItem(USER_KEY)
